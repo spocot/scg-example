@@ -1,0 +1,48 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: csap-gateway
+  cloud:
+    gateway:
+      routes:
+        - id: service-a
+          uri: https://backend-a.example.com
+          predicates:
+            - Path=/api/service-a
+        - id: service-b
+          uri: https://backend-b.example.com/api
+          predicates:
+            - Path=/api/service-b
+      httpclient:
+        connect-timeout: 60000
+        response-timeout: 60s
+
+gateway:
+  saml:
+    header:
+      name: Authorization
+      value: placeholder-saml-assertion
+  timeout:
+    read: 60000
+    connect: 60000
+  logging:
+    enabled: true
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+
+logging:
+  level:
+    root: INFO
+    org.springframework.cloud.gateway: DEBUG
+    com.gateway: DEBUG
+  pattern:
+    console: "%msg%n"
