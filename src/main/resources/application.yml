@@ -11,6 +11,16 @@ spring:
           uri: https://backend-a.example.com
           predicates:
             - Path=/api/service-a
+
+        # Example route using payload remapping with custom mapper
+        - id: user-service
+          uri: https://backend-user.example.com/api
+          predicates:
+            - Path=/api/user
+          filters:
+            - PayloadRequestRemap=user-custom
+            - PayloadResponseRemap=user-custom
+
         - id: service-b
           uri: https://backend-b.example.com/api
           predicates:
@@ -35,6 +45,33 @@ gateway:
     connect: 60000
   logging:
     enabled: true
+  payload-remap:
+    base-package: com.example
+    routes:
+      # Example 1: Using ModelMapper (auto-maps by property name)
+      # Input: {"firstName": "John", "lastName": "Doe", "email": "john@example.com", "age": 25}
+      # Output: {"fullName": null, "contactEmail": "john@example.com", "ageGroup": null, "isAdult": null}
+      # Note: ModelMapper won't map firstName+lastName -> fullName automatically
+      user-modelmapper:
+        input-class: UserRequest
+        output-class: UserResponse
+        use-model-mapper: true
+
+      # Example 2: Using custom mapper bean (full control over transformation)
+      # Input: {"firstName": "John", "lastName": "Doe", "email": "john@example.com", "age": 25}
+      # Output: {"fullName": "John Doe", "contactEmail": "john@example.com", "ageGroup": "adult", "isAdult": true}
+      user-custom:
+        input-class: UserRequest
+        output-class: UserResponse
+        mapper-bean: userCustomMapper
+
+      # Example 3: Using default Jackson (copies matching properties by name)
+      # Input: {"firstName": "John", "lastName": "Doe", "email": "john@example.com", "age": 25}
+      # Output: {"firstName": "John", "lastName": "Doe", "email": "john@example.com", "age": 25}
+      # Note: Uses output class field names - if different from input, they won't be mapped
+      user-default:
+        input-class: UserRequest
+        output-class: UserResponse
 
 management:
   endpoints:
