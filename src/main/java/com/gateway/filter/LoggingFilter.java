@@ -20,7 +20,7 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import com.gateway.config.GatewayProperties;
-import com.gateway.filter.LoggingFilter.JsonLogEntry;
+import lombok.Data;
 
 @Component
 public class LoggingFilter implements GlobalFilter, Ordered {
@@ -150,6 +150,7 @@ public class LoggingFilter implements GlobalFilter, Ordered {
         return Ordered.HIGHEST_PRECEDENCE + 2;
     }
 
+    @Data
     static class JsonLogEntry {
         private String timestamp;
         private String level;
@@ -159,70 +160,6 @@ public class LoggingFilter implements GlobalFilter, Ordered {
         private String errorMessage;
         private String errorKind;
         private Map<String, Object> extra;
-
-        public String getTimestamp() {
-            return timestamp;
-        }
-
-        public void setTimestamp(String timestamp) {
-            this.timestamp = timestamp;
-        }
-
-        public String getLevel() {
-            return level;
-        }
-
-        public void setLevel(String level) {
-            this.level = level;
-        }
-
-        public String getMessage() {
-            return message;
-        }
-
-        public void setMessage(String message) {
-            this.message = message;
-        }
-
-        public String getLoggerName() {
-            return loggerName;
-        }
-
-        public void setLoggerName(String loggerName) {
-            this.loggerName = loggerName;
-        }
-
-        public String getThreadName() {
-            return threadName;
-        }
-
-        public void setThreadName(String threadName) {
-            this.threadName = threadName;
-        }
-
-        public String getErrorMessage() {
-            return errorMessage;
-        }
-
-        public void setErrorMessage(String errorMessage) {
-            this.errorMessage = errorMessage;
-        }
-
-        public String getErrorKind() {
-            return errorKind;
-        }
-
-        public void setErrorKind(String errorKind) {
-            this.errorKind = errorKind;
-        }
-
-        public Map<String, Object> getExtra() {
-            return extra;
-        }
-
-        public void setExtra(Map<String, Object> extra) {
-            this.extra = extra;
-        }
 
         public String toJson() {
             StringBuilder sb = new StringBuilder();
