@@ -15,6 +15,12 @@ spring:
           uri: https://backend-b.example.com/api
           predicates:
             - Path=/api/service-b
+          filters:
+            - RewritePath=/api/service-b/.*, /user
+        - id: get-user
+          uri: https://test.ocp.p2.kocot.dev/workload/user
+          predicates:
+            - Path=/api/v1/getUser
       httpclient:
         connect-timeout: 60000
         response-timeout: 60s
