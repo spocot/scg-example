@@ -12,13 +12,14 @@ import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.http.server.reactive.ServerHttpResponse;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gateway.config.GatewayProperties;
 import lombok.Data;
 
@@ -28,9 +29,11 @@ public class LoggingFilter implements GlobalFilter, Ordered {
     private static final Logger log = LoggerFactory.getLogger(LoggingFilter.class);
 
     private final GatewayProperties gatewayProperties;
+    private final ObjectMapper objectMapper;
 
-    public LoggingFilter(GatewayProperties gatewayProperties) {
+    public LoggingFilter(GatewayProperties gatewayProperties, ObjectMapper objectMapper) {
         this.gatewayProperties = gatewayProperties;
+        this.objectMapper = objectMapper;
     }
 
     @Override
@@ -57,8 +60,8 @@ public class LoggingFilter implements GlobalFilter, Ordered {
 
         return chain.filter(exchange).doOnTerminate(() -> {
             long duration = System.currentTimeMillis() - startTime;
-            int statusCode = response.getStatusCode() != null 
-                    ? response.getStatusCode().value() 
+            int statusCode = response.getStatusCode() != null
+                    ? response.getStatusCode().value()
                     : 0;
 
             logResponse(correlationId, path, method, statusCode, duration);
@@ -71,7 +74,7 @@ public class LoggingFilter implements GlobalFilter, Ordered {
         });
     }
 
-    private void logRequest(String correlationId, String path, String method, 
+    private void logRequest(String correlationId, String path, String method,
             String remoteAddr, HttpHeaders headers) {
         JsonLogEntry logEntry = new JsonLogEntry();
         logEntry.setTimestamp(Instant.now().toString());
@@ -88,10 +91,10 @@ public class LoggingFilter implements GlobalFilter, Ordered {
         extra.put("type", "request");
         logEntry.setExtra(extra);
 
-        log.info("{}", logEntry.toJson());
+        log.info("{}", toJson(logEntry));
     }
 
-    private void logResponse(String correlationId, String path, String method, 
+    private void logResponse(String correlationId, String path, String method,
             int statusCode, long duration) {
         JsonLogEntry logEntry = new JsonLogEntry();
         logEntry.setTimestamp(Instant.now().toString());
@@ -109,10 +112,10 @@ public class LoggingFilter implements GlobalFilter, Ordered {
         extra.put("type", "response");
         logEntry.setExtra(extra);
 
-        log.info("{}", logEntry.toJson());
+        log.info("{}", toJson(logEntry));
     }
 
-    private void logError(String correlationId, String path, String method, 
+    private void logError(String correlationId, String path, String method,
             String errorMessage, long duration) {
         JsonLogEntry logEntry = new JsonLogEntry();
         logEntry.setTimestamp(Instant.now().toString());
@@ -131,7 +134,16 @@ public class LoggingFilter implements GlobalFilter, Ordered {
         extra.put("type", "error");
         logEntry.setExtra(extra);
 
-        log.error("{}", logEntry.toJson());
+        log.error("{}", toJson(logEntry));
+    }
+
+    private String toJson(JsonLogEntry logEntry) {
+        try {
+            return objectMapper.writeValueAsString(logEntry);
+        } catch (JsonProcessingException e) {
+            log.warn("Failed to serialize log entry", e);
+            return "{}";
+        }
     }
 
     private String getRemoteAddress(ServerHttpRequest request) {
@@ -160,53 +172,5 @@ public class LoggingFilter implements GlobalFilter, Ordered {
         private String errorMessage;
         private String errorKind;
         private Map<String, Object> extra;
-
-        public String toJson() {
-            StringBuilder sb = new StringBuilder();
-            sb.append("{");
-            sb.append("\"timestamp\":\"").append(timestamp).append("\",");
-            sb.append("\"level\":\"").append(level).append("\",");
-            sb.append("\"message\":\"").append(escapeJson(message)).append("\",");
-            sb.append("\"logger_name\":\"").append(loggerName).append("\",");
-            sb.append("\"thread_name\":\"").append(threadName).append("\",");
-
-            if (errorMessage != null) {
-                sb.append("\"error\":{");
-                sb.append("\"message\":\"").append(escapeJson(errorMessage)).append("\",");
-                sb.append("\"kind\":\"").append(errorKind).append("\"");
-                sb.append("},");
-            }
-
-            sb.append("\"dd\":{");
-            sb.append("\"trace_id\":\"\",\"span_id\":\"\"");
-            sb.append("},");
-
-            sb.append("\"extra\":{");
-            if (extra != null) {
-                int count = 0;
-                for (Map.Entry<String, Object> entry : extra.entrySet()) {
-                    if (count > 0) {
-                        sb.append(",");
-                    }
-                    sb.append("\"").append(entry.getKey()).append("\":\"")
-                      .append(escapeJson(String.valueOf(entry.getValue()))).append("\"");
-                    count++;
-                }
-            }
-            sb.append("}");
-            sb.append("}");
-            return sb.toString();
-        }
-
-        private String escapeJson(String value) {
-            if (value == null) {
-                return "";
-            }
-            return value.replace("\\", "\\\\")
-                        .replace("\"", "\\\"")
-                        .replace("\n", "\\n")
-                        .replace("\r", "\\r")
-                        .replace("\t", "\\t");
-        }
     }
 }
