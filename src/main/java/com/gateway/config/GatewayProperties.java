@@ -32,6 +32,9 @@ public class GatewayProperties {
     @Valid
     private ErrorProperties error = new ErrorProperties();
 
+    @Valid
+    private SSLProperties ssl = new SSLProperties();
+
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
@@ -131,5 +134,16 @@ public class GatewayProperties {
         private String requestTimeoutMsg = "timeout";
         private String gatewayTimeoutMsg = "Gateway Timeout";
         private String downstreamTimeoutMsg = "Downstream service timed out";
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class SSLProperties {
+
+        private boolean enabled = false;
+        private String trustStore = "";
+        private String trustStorePassword = "";
+        private String trustStoreType = "JKS";
     }
 }
