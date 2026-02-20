@@ -1,5 +1,6 @@
 package com.gateway.filter.mapper;
 
+import java.util.List;
 import java.util.function.Function;
 
 import org.slf4j.Logger;
@@ -12,11 +13,14 @@ import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gateway.filter.mapper.PayloadRemapProperties.RouteRemapConfig;
+
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 import reactor.core.publisher.Mono;
 
 @Component
 public class PayloadRequestRemapGatewayFilterFactory
-        extends AbstractGatewayFilterFactory<RouteRemapConfig> {
+        extends AbstractGatewayFilterFactory<PayloadRequestRemapGatewayFilterFactory.Config> {
 
     private static final Logger log = LoggerFactory.getLogger(PayloadRequestRemapGatewayFilterFactory.class);
 
@@ -31,7 +35,7 @@ public class PayloadRequestRemapGatewayFilterFactory
             ModifyRequestBodyGatewayFilterFactory modifyRequestBodyFilter,
             ModifyResponseBodyGatewayFilterFactory modifyResponseBodyFilter,
             ApplicationContextHelper contextHelper) {
-        super(RouteRemapConfig.class);
+        super(Config.class);
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.modifyRequestBodyFilter = modifyRequestBodyFilter;
@@ -39,10 +43,20 @@ public class PayloadRequestRemapGatewayFilterFactory
     }
 
     @Override
-    public GatewayFilter apply(RouteRemapConfig config) {
-        Class<?> inputClass = resolveClass(config.getInputClass());
-        Class<?> outputClass = resolveClass(config.getOutputClass());
-        Function<Object, Object> mapper = createMapper(config, inputClass, outputClass);
+    public GatewayFilter apply(Config config) {
+        return apply(config.getRouteKey());
+    }
+
+    public GatewayFilter apply(String routeKey) {
+        log.debug("Current properties for route: {}", properties.toString());
+        RouteRemapConfig routeConfig = properties.getRoutes().get(routeKey);
+        if (routeConfig == null) {
+            throw new IllegalArgumentException("No payload-remap configuration found for route: " + routeKey);
+        }
+
+        Class<?> inputClass = resolveClass(routeConfig.getInputClass());
+        Class<?> outputClass = resolveClass(routeConfig.getOutputClass());
+        Function<Object, Object> mapper = createMapper(routeConfig, inputClass, outputClass);
 
         return modifyRequestBodyFilter.apply(c -> c
                 .setRewriteFunction(String.class, String.class, (exchange, body) -> {
@@ -91,6 +105,22 @@ public class PayloadRequestRemapGatewayFilterFactory
             Object mapper = contextHelper.getBean(mapperBean);
             return ((Function<Object, Object>) mapper).apply(exchange);
         };
+    }
+
+    @Override
+    public List<String> shortcutFieldOrder() {
+        return List.of("routeKey");
+    }
+
+    @NoArgsConstructor
+    static class Config {
+        @Getter
+        private String routeKey;
+
+        public void setRouteKey(String routeKey) {
+            log.debug("Setting routeKey in Config: {}", routeKey);
+            this.routeKey = routeKey;
+        }
     }
 
     @Component
