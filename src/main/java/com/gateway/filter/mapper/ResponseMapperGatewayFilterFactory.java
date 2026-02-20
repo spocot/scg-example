@@ -12,25 +12,25 @@ import org.springframework.cloud.gateway.filter.factory.rewrite.ModifyResponseBo
 import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.gateway.filter.mapper.PayloadRemapProperties.RouteRemapConfig;
+import com.gateway.filter.mapper.MappingProperties.MapperConfig;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import reactor.core.publisher.Mono;
 
 @Component
-public class PayloadRequestRemapGatewayFilterFactory
-        extends AbstractGatewayFilterFactory<PayloadRequestRemapGatewayFilterFactory.Config> {
+public class ResponseMapperGatewayFilterFactory
+        extends AbstractGatewayFilterFactory<ResponseMapperGatewayFilterFactory.Config> {
 
-    private static final Logger log = LoggerFactory.getLogger(PayloadRequestRemapGatewayFilterFactory.class);
+    private static final Logger log = LoggerFactory.getLogger(ResponseMapperGatewayFilterFactory.class);
 
-    private final PayloadRemapProperties properties;
+    private final MappingProperties properties;
     private final ObjectMapper objectMapper;
-    private final ModifyRequestBodyGatewayFilterFactory modifyRequestBodyFilter;
+    private final ModifyResponseBodyGatewayFilterFactory modifyResponseBodyFilter;
     private final ApplicationContextHelper contextHelper;
 
-    public PayloadRequestRemapGatewayFilterFactory(
-            PayloadRemapProperties properties,
+    public ResponseMapperGatewayFilterFactory(
+            MappingProperties properties,
             ObjectMapper objectMapper,
             ModifyRequestBodyGatewayFilterFactory modifyRequestBodyFilter,
             ModifyResponseBodyGatewayFilterFactory modifyResponseBodyFilter,
@@ -38,7 +38,7 @@ public class PayloadRequestRemapGatewayFilterFactory
         super(Config.class);
         this.properties = properties;
         this.objectMapper = objectMapper;
-        this.modifyRequestBodyFilter = modifyRequestBodyFilter;
+        this.modifyResponseBodyFilter = modifyResponseBodyFilter;
         this.contextHelper = contextHelper;
     }
 
@@ -49,7 +49,7 @@ public class PayloadRequestRemapGatewayFilterFactory
 
     public GatewayFilter apply(String routeKey) {
         log.debug("Current properties for route: {}", properties.toString());
-        RouteRemapConfig routeConfig = properties.getRoutes().get(routeKey);
+        MapperConfig routeConfig = properties.getMappers().get(routeKey);
         if (routeConfig == null) {
             throw new IllegalArgumentException("No payload-remap configuration found for route: " + routeKey);
         }
@@ -58,7 +58,7 @@ public class PayloadRequestRemapGatewayFilterFactory
         Class<?> outputClass = resolveClass(routeConfig.getOutputClass());
         Function<Object, Object> mapper = createMapper(routeConfig, inputClass, outputClass);
 
-        return modifyRequestBodyFilter.apply(c -> c
+        return modifyResponseBodyFilter.apply(c -> c
                 .setRewriteFunction(String.class, String.class, (exchange, body) -> {
                     if (body == null || body.isBlank()) {
                         return Mono.empty();
@@ -69,7 +69,7 @@ public class PayloadRequestRemapGatewayFilterFactory
                         String result = objectMapper.writeValueAsString(output);
                         return Mono.just(result);
                     } catch (Exception e) {
-                        log.error("Error transforming request body", e);
+                        log.error("Error transforming response body", e);
                         return Mono.error(e);
                     }
                 }));
@@ -98,7 +98,7 @@ public class PayloadRequestRemapGatewayFilterFactory
     }
 
     @SuppressWarnings("unchecked")
-    private Function<Object, Object> createMapper(RouteRemapConfig config, Class<?> inputClass, Class<?> outputClass) {
+    private Function<Object, Object> createMapper(MapperConfig config, Class<?> inputClass, Class<?> outputClass) {
         String mapperBean = config.getMapperBean();
         log.debug("Using custom mapper bean: {}", mapperBean);
         return exchange -> {

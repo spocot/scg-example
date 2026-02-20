@@ -18,15 +18,17 @@ spring:
           predicates:
             - Path=/api/user
           filters:
-            - PayloadRequestRemap=user-service
-            - PayloadResponseRemap=user-service
+            - RequestMapper=user-service
+            - ResponseMapper=user-service
 
-        - id: service-b
-          uri: https://backend-user.example.com/api
+        - id: test-service
+          uri: https://mpb5b7155945a9c4ad21.free.beeceptor.com
           predicates:
             - Path=/api/service-b
+            - Method=GET
           filters:
-            - RewritePath=/api/service-b, /user
+            - ResponseMapper=test-service
+            - RewritePath=/api/service-b, /data
         - id: get-user
           uri: https://test.ocp.p2.kocot.dev/workload/user
           predicates:
@@ -45,13 +47,47 @@ gateway:
     connect: 60000
   logging:
     enabled: true
-  payload-remap:
+    mdc:
+      correlation-id: correlationId
+      path: path
+      method: method
+    fields:
+      timestamp: timestamp
+      level: level
+      message: message
+      logger-name: loggerName
+      thread-name: threadName
+      correlation-id: correlationId
+      path: path
+      method: method
+      remote-addr: remoteAddr
+      status-code: statusCode
+      duration-ms: duration_ms
+      type: type
+  headers:
+    correlation-id: X-Correlation-Id
+    forwarded-for: X-Forwarded-For
+  error:
+    internal-server-error-msg: Internal Server Error
+    gateway-error-msg: Gateway error
+    no-matching-route-msg: No matching route found
+    route-not-found-msg: Route not found
+    connection-refused-msg: Connection refused
+    downstream-unavailable-msg: Downstream service unavailable
+    request-timeout-msg: timeout
+    gateway-timeout-msg: Gateway Timeout
+    downstream-timeout-msg: Downstream service timed out
+  mapping:
     base-package: com.example
-    routes:
+    mappers:
       user-service:
         input-class: UserRequest
         output-class: UserResponse
         mapper-bean: userCustomMapper
+      test-service:
+        input-class: TestDTO
+        output-class: TestResponse
+        mapper-bean: testMapper
 
 management:
   endpoints:
@@ -65,7 +101,7 @@ management:
 logging:
   level:
     root: INFO
-    org.springframework.cloud.gateway: DEBUG
-    com.gateway: DEBUG
+    org.springframework.cloud.gateway: INFO
+    com.gateway: INFO
   pattern:
     console: "%msg%n"

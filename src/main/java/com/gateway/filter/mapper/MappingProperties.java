@@ -10,15 +10,15 @@ import lombok.Data;
 
 @Configuration
 @Data
-@ConfigurationProperties(prefix = "gateway.payload-remap")
-public class PayloadRemapProperties {
+@ConfigurationProperties(prefix = "gateway.mapping")
+public class MappingProperties {
 
     private String basePackage = "com.example";
 
-    private Map<String, RouteRemapConfig> routes = new HashMap<>();
+    private Map<String, MapperConfig> mappers = new HashMap<>();
 
     @Data
-    public static class RouteRemapConfig {
+    public static class MapperConfig {
 
         private String inputClass;
 

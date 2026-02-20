@@ -26,6 +26,12 @@ public class GatewayProperties {
     @Valid
     private LoggingProperties logging = new LoggingProperties();
 
+    @Valid
+    private HeaderProperties headers = new HeaderProperties();
+
+    @Valid
+    private ErrorProperties error = new ErrorProperties();
+
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
@@ -60,5 +66,70 @@ public class GatewayProperties {
         private boolean logRequestBody = false;
 
         private boolean logResponseBody = false;
+
+        private MdcFields mdc = new MdcFields();
+
+        private LogFields fields = new LogFields();
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class MdcFields {
+
+        private String correlationId = "correlationId";
+        private String path = "path";
+        private String method = "method";
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class LogFields {
+
+        private String timestamp = "timestamp";
+        private String level = "level";
+        private String message = "message";
+        private String loggerName = "loggerName";
+        private String threadName = "threadName";
+        private String errorMessage = "errorMessage";
+        private String errorKind = "errorKind";
+        private String extra = "extra";
+
+        private String correlationId = "correlationId";
+        private String path = "path";
+        private String method = "method";
+        private String remoteAddr = "remoteAddr";
+        private String statusCode = "statusCode";
+        private String durationMs = "duration_ms";
+        private String type = "type";
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class HeaderProperties {
+
+        @NotBlank
+        private String correlationId = "X-Correlation-Id";
+
+        @NotBlank
+        private String forwardedFor = "X-Forwarded-For";
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    public static class ErrorProperties {
+
+        private String internalServerErrorMsg = "Internal Server Error";
+        private String gatewayErrorMsg = "Gateway error";
+        private String noMatchingRouteMsg = "No matching route found";
+        private String routeNotFoundMsg = "Route not found";
+        private String connectionRefusedMsg = "Connection refused";
+        private String downstreamUnavailableMsg = "Downstream service unavailable";
+        private String requestTimeoutMsg = "timeout";
+        private String gatewayTimeoutMsg = "Gateway Timeout";
+        private String downstreamTimeoutMsg = "Downstream service timed out";
     }
 }

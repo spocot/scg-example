@@ -49,14 +49,16 @@ public class LoggingFilter implements GlobalFilter, Ordered {
         String remoteAddr = getRemoteAddress(request);
         long startTime = System.currentTimeMillis();
 
-        MDC.put("correlationId", correlationId);
-        MDC.put("path", path);
-        MDC.put("method", method);
+        GatewayProperties.MdcFields mdcFields = gatewayProperties.getLogging().getMdc();
+        MDC.put(mdcFields.getCorrelationId(), correlationId);
+        MDC.put(mdcFields.getPath(), path);
+        MDC.put(mdcFields.getMethod(), method);
 
+        String correlationHeader = gatewayProperties.getHeaders().getCorrelationId();
         logRequest(correlationId, path, method, remoteAddr, request.getHeaders());
 
         ServerHttpResponse response = exchange.getResponse();
-        response.getHeaders().add("X-Correlation-Id", correlationId);
+        response.getHeaders().add(correlationHeader, correlationId);
 
         return chain.filter(exchange).doOnTerminate(() -> {
             long duration = System.currentTimeMillis() - startTime;
@@ -76,19 +78,22 @@ public class LoggingFilter implements GlobalFilter, Ordered {
 
     private void logRequest(String correlationId, String path, String method,
             String remoteAddr, HttpHeaders headers) {
+        GatewayProperties.LoggingProperties logging = gatewayProperties.getLogging();
+        GatewayProperties.LogFields fields = logging.getFields();
+
         JsonLogEntry logEntry = new JsonLogEntry();
         logEntry.setTimestamp(Instant.now().toString());
         logEntry.setLevel("INFO");
         logEntry.setMessage("Request received");
-        logEntry.setLoggerName("com.gateway.filter.LoggingFilter");
+        logEntry.setLoggerName(LoggingFilter.class.getName());
         logEntry.setThreadName(Thread.currentThread().getName());
 
         Map<String, Object> extra = new LinkedHashMap<>();
-        extra.put("correlationId", correlationId);
-        extra.put("path", path);
-        extra.put("method", method);
-        extra.put("remoteAddr", remoteAddr);
-        extra.put("type", "request");
+        extra.put(fields.getCorrelationId(), correlationId);
+        extra.put(fields.getPath(), path);
+        extra.put(fields.getMethod(), method);
+        extra.put(fields.getRemoteAddr(), remoteAddr);
+        extra.put(fields.getType(), "request");
         logEntry.setExtra(extra);
 
         log.info("{}", toJson(logEntry));
@@ -96,20 +101,23 @@ public class LoggingFilter implements GlobalFilter, Ordered {
 
     private void logResponse(String correlationId, String path, String method,
             int statusCode, long duration) {
+        GatewayProperties.LoggingProperties logging = gatewayProperties.getLogging();
+        GatewayProperties.LogFields fields = logging.getFields();
+
         JsonLogEntry logEntry = new JsonLogEntry();
         logEntry.setTimestamp(Instant.now().toString());
         logEntry.setLevel("INFO");
         logEntry.setMessage("Response sent");
-        logEntry.setLoggerName("com.gateway.filter.LoggingFilter");
+        logEntry.setLoggerName(LoggingFilter.class.getName());
         logEntry.setThreadName(Thread.currentThread().getName());
 
         Map<String, Object> extra = new LinkedHashMap<>();
-        extra.put("correlationId", correlationId);
-        extra.put("path", path);
-        extra.put("method", method);
-        extra.put("statusCode", statusCode);
-        extra.put("duration_ms", duration);
-        extra.put("type", "response");
+        extra.put(fields.getCorrelationId(), correlationId);
+        extra.put(fields.getPath(), path);
+        extra.put(fields.getMethod(), method);
+        extra.put(fields.getStatusCode(), statusCode);
+        extra.put(fields.getDurationMs(), duration);
+        extra.put(fields.getType(), "response");
         logEntry.setExtra(extra);
 
         log.info("{}", toJson(logEntry));
@@ -117,21 +125,24 @@ public class LoggingFilter implements GlobalFilter, Ordered {
 
     private void logError(String correlationId, String path, String method,
             String errorMessage, long duration) {
+        GatewayProperties.LoggingProperties logging = gatewayProperties.getLogging();
+        GatewayProperties.LogFields fields = logging.getFields();
+
         JsonLogEntry logEntry = new JsonLogEntry();
         logEntry.setTimestamp(Instant.now().toString());
         logEntry.setLevel("ERROR");
         logEntry.setMessage("Request failed");
-        logEntry.setLoggerName("com.gateway.filter.LoggingFilter");
+        logEntry.setLoggerName(LoggingFilter.class.getName());
         logEntry.setThreadName(Thread.currentThread().getName());
         logEntry.setErrorMessage(errorMessage);
         logEntry.setErrorKind("Exception");
 
         Map<String, Object> extra = new LinkedHashMap<>();
-        extra.put("correlationId", correlationId);
-        extra.put("path", path);
-        extra.put("method", method);
-        extra.put("duration_ms", duration);
-        extra.put("type", "error");
+        extra.put(fields.getCorrelationId(), correlationId);
+        extra.put(fields.getPath(), path);
+        extra.put(fields.getMethod(), method);
+        extra.put(fields.getDurationMs(), duration);
+        extra.put(fields.getType(), "error");
         logEntry.setExtra(extra);
 
         log.error("{}", toJson(logEntry));
@@ -147,7 +158,8 @@ public class LoggingFilter implements GlobalFilter, Ordered {
     }
 
     private String getRemoteAddress(ServerHttpRequest request) {
-        String forwarded = request.getHeaders().getFirst("X-Forwarded-For");
+        String forwardedHeader = gatewayProperties.getHeaders().getForwardedFor();
+        String forwarded = request.getHeaders().getFirst(forwardedHeader);
         if (forwarded != null && !forwarded.isEmpty()) {
             return forwarded.split(",")[0].trim();
         }

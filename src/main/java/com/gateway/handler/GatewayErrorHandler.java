@@ -16,6 +16,7 @@ import org.springframework.web.server.ServerWebExchange;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gateway.config.GatewayProperties;
 import lombok.Data;
 import reactor.core.publisher.Mono;
 
@@ -26,46 +27,51 @@ public class GatewayErrorHandler implements ErrorWebExceptionHandler {
     private static final Logger log = LoggerFactory.getLogger(GatewayErrorHandler.class);
 
     private final ObjectMapper objectMapper;
+    private final GatewayProperties gatewayProperties;
 
-    public GatewayErrorHandler(ObjectMapper objectMapper) {
+    public GatewayErrorHandler(ObjectMapper objectMapper, GatewayProperties gatewayProperties) {
         this.objectMapper = objectMapper;
+        this.gatewayProperties = gatewayProperties;
     }
 
     @Override
     public Mono<Void> handle(ServerWebExchange exchange, Throwable ex) {
         String path = exchange.getRequest().getPath().value();
         String method = exchange.getRequest().getMethod().name();
-        String correlationId = exchange.getResponse().getHeaders().getFirst("X-Correlation-Id");
+        String correlationIdHeader = gatewayProperties.getHeaders().getCorrelationId();
+        String correlationId = exchange.getResponse().getHeaders().getFirst(correlationIdHeader);
 
         URI mappedUrl = exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_REQUEST_URL_ATTR);
 
         log.error("Gateway error - path: {}, method: {}, correlationId: {}, mappedUrl: {}, error: {}",
                 path, method, correlationId, mappedUrl, ex.getMessage(), ex);
 
+        GatewayProperties.ErrorProperties errorProps = gatewayProperties.getError();
+
         int status = HttpStatus.INTERNAL_SERVER_ERROR.value();
-        String error = "Internal Server Error";
+        String error = errorProps.getInternalServerErrorMsg();
         String message = ex.getMessage();
-        String gatewayError = "Gateway error";
+        String gatewayError = errorProps.getGatewayErrorMsg();
 
         if (ex instanceof ResponseStatusException responseStatusException) {
             status = responseStatusException.getStatusCode().value();
             error = responseStatusException.getReason() != null
                     ? responseStatusException.getReason()
                     : HttpStatus.valueOf(status).getReasonPhrase();
-            message = "No matching route found";
-            gatewayError = "Route not found";
+            message = errorProps.getNoMatchingRouteMsg();
+            gatewayError = errorProps.getRouteNotFoundMsg();
         } else if (ex.getCause() != null) {
             String causeMessage = ex.getCause().getMessage();
-            if (causeMessage != null && causeMessage.contains("Connection refused")) {
+            if (causeMessage != null && causeMessage.contains(errorProps.getConnectionRefusedMsg())) {
                 status = HttpStatus.BAD_GATEWAY.value();
                 error = "Bad Gateway";
-                message = "Downstream service unavailable";
-                gatewayError = "Connection refused";
-            } else if (causeMessage != null && causeMessage.contains("timeout")) {
+                message = errorProps.getDownstreamUnavailableMsg();
+                gatewayError = errorProps.getConnectionRefusedMsg();
+            } else if (causeMessage != null && causeMessage.contains(errorProps.getRequestTimeoutMsg())) {
                 status = HttpStatus.GATEWAY_TIMEOUT.value();
-                error = "Gateway Timeout";
-                message = "Downstream service timed out";
-                gatewayError = "Request timeout";
+                error = errorProps.getGatewayTimeoutMsg();
+                message = errorProps.getDownstreamTimeoutMsg();
+                gatewayError = errorProps.getRequestTimeoutMsg();
             } else {
                 gatewayError = ex.getCause().getMessage();
             }
@@ -78,7 +84,7 @@ public class GatewayErrorHandler implements ErrorWebExceptionHandler {
         errorResponse.setMessage(message);
         errorResponse.setPath(path);
         if (mappedUrl != null) {
-            errorResponse.setMappedDestUrl(mappedUrl.toString());
+            errorResponse.setMappedUrl(mappedUrl.toString());
         }
         errorResponse.setGatewayError(gatewayError);
         if (correlationId != null) {
@@ -108,7 +114,7 @@ public class GatewayErrorHandler implements ErrorWebExceptionHandler {
         private String error;
         private String message;
         private String path;
-        private String mappedDestUrl;
+        private String mappedUrl;
         private String gatewayError;
         private String correlationId;
     }
