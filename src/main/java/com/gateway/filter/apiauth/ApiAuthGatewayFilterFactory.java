@@ -1,9 +1,8 @@
 package com.gateway.filter.apiauth;
 
 import java.util.List;
+import java.util.Map;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.http.HttpHeaders;
@@ -12,6 +11,7 @@ import org.springframework.web.server.ServerWebExchange;
 import org.springframework.web.server.ServerWebExchange.Builder;
 
 import com.gateway.filter.apiauth.ApiAuthProperties.RouteAuthConfig;
+import com.gateway.util.JsonLogger;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -21,13 +21,13 @@ import reactor.core.publisher.Mono;
 public class ApiAuthGatewayFilterFactory
         extends AbstractGatewayFilterFactory<ApiAuthGatewayFilterFactory.Config> {
 
-    private static final Logger log = LoggerFactory.getLogger(ApiAuthGatewayFilterFactory.class);
-
     private final ApiAuthProperties properties;
+    private final JsonLogger jsonLogger;
 
-    public ApiAuthGatewayFilterFactory(ApiAuthProperties properties) {
+    public ApiAuthGatewayFilterFactory(ApiAuthProperties properties, JsonLogger jsonLogger) {
         super(Config.class);
         this.properties = properties;
+        this.jsonLogger = jsonLogger;
     }
 
     @Override
@@ -50,8 +50,8 @@ public class ApiAuthGatewayFilterFactory
         String clientId = routeConfig.getClientId();
         String clientSecret = routeConfig.getClientSecret();
 
-        log.debug("Adding API auth headers to route: {} - {}: [REDACTED], {}: [REDACTED]",
-                routeKey, clientIdHeader, clientSecretHeader);
+        jsonLogger.debug("Adding API auth headers to route",
+                Map.of("routeKey", routeKey, "clientIdHeader", clientIdHeader, "clientSecretHeader", clientSecretHeader));
 
         return (exchange, chain) -> {
             HttpHeaders modifiedHeaders = new HttpHeaders();

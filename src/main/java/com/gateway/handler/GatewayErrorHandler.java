@@ -1,10 +1,8 @@
 package com.gateway.handler;
 
-import java.time.Instant;
 import java.net.URI;
+import java.util.Map;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
 import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
 import org.springframework.core.annotation.Order;
@@ -13,25 +11,21 @@ import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
-
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.gateway.config.GatewayProperties;
-import lombok.Data;
 import reactor.core.publisher.Mono;
+
+import com.gateway.config.GatewayProperties;
+import com.gateway.util.JsonLogger;
 
 @Component
 @Order(-2)
 public class GatewayErrorHandler implements ErrorWebExceptionHandler {
 
-    private static final Logger log = LoggerFactory.getLogger(GatewayErrorHandler.class);
-
-    private final ObjectMapper objectMapper;
     private final GatewayProperties gatewayProperties;
+    private final JsonLogger jsonLogger;
 
-    public GatewayErrorHandler(ObjectMapper objectMapper, GatewayProperties gatewayProperties) {
-        this.objectMapper = objectMapper;
+    public GatewayErrorHandler(GatewayProperties gatewayProperties, JsonLogger jsonLogger) {
         this.gatewayProperties = gatewayProperties;
+        this.jsonLogger = jsonLogger;
     }
 
     @Override
@@ -43,8 +37,13 @@ public class GatewayErrorHandler implements ErrorWebExceptionHandler {
 
         URI mappedUrl = exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_REQUEST_URL_ATTR);
 
-        log.error("Gateway error - path: {}, method: {}, correlationId: {}, mappedUrl: {}, error: {}",
-                path, method, correlationId, mappedUrl, ex.getMessage(), ex);
+        jsonLogger.error("Gateway error",
+                ex, Map.of(
+                        "path", path,
+                        "method", method,
+                        "correlationId", correlationId != null ? correlationId : "",
+                        "mappedUrl", mappedUrl != null ? mappedUrl.toString() : ""
+                ));
 
         GatewayProperties.ErrorProperties errorProps = gatewayProperties.getError();
 
@@ -78,7 +77,7 @@ public class GatewayErrorHandler implements ErrorWebExceptionHandler {
         }
 
         ErrorResponse errorResponse = new ErrorResponse();
-        errorResponse.setTimestamp(Instant.now().toString());
+        errorResponse.setTimestamp(java.time.Instant.now().toString());
         errorResponse.setStatus(status);
         errorResponse.setError(error);
         errorResponse.setMessage(message);
@@ -94,20 +93,11 @@ public class GatewayErrorHandler implements ErrorWebExceptionHandler {
         exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
         exchange.getResponse().setStatusCode(HttpStatus.valueOf(status));
 
-        String json;
-        try {
-            json = objectMapper.writeValueAsString(errorResponse);
-        } catch (JsonProcessingException e) {
-            log.warn("Failed to serialize error response", e);
-            json = "{}";
-        }
-
         return exchange.getResponse().writeWith(Mono.just(
-                exchange.getResponse().bufferFactory().wrap(json.getBytes())
+                exchange.getResponse().bufferFactory().wrap(errorResponse.toJson().getBytes())
         ));
     }
 
-    @Data
     public static class ErrorResponse {
         private String timestamp;
         private int status;
@@ -117,5 +107,47 @@ public class GatewayErrorHandler implements ErrorWebExceptionHandler {
         private String mappedUrl;
         private String gatewayError;
         private String correlationId;
+
+        public String getTimestamp() { return timestamp; }
+        public void setTimestamp(String timestamp) { this.timestamp = timestamp; }
+        public int getStatus() { return status; }
+        public void setStatus(int status) { this.status = status; }
+        public String getError() { return error; }
+        public void setError(String error) { this.error = error; }
+        public String getMessage() { return message; }
+        public void setMessage(String message) { this.message = message; }
+        public String getPath() { return path; }
+        public void setPath(String path) { this.path = path; }
+        public String getMappedUrl() { return mappedUrl; }
+        public void setMappedUrl(String mappedUrl) { this.mappedUrl = mappedUrl; }
+        public String getGatewayError() { return gatewayError; }
+        public void setGatewayError(String gatewayError) { this.gatewayError = gatewayError; }
+        public String getCorrelationId() { return correlationId; }
+        public void setCorrelationId(String correlationId) { this.correlationId = correlationId; }
+
+        public String toJson() {
+            StringBuilder sb = new StringBuilder("{");
+            sb.append("\"timestamp\":\"").append(timestamp).append("\",");
+            sb.append("\"status\":").append(status).append(",");
+            sb.append("\"error\":\"").append(error).append("\",");
+            sb.append("\"message\":\"").append(escape(message)).append("\",");
+            sb.append("\"path\":\"").append(path).append("\"");
+            if (mappedUrl != null) {
+                sb.append(",\"mappedUrl\":\"").append(mappedUrl).append("\"");
+            }
+            if (gatewayError != null) {
+                sb.append(",\"gatewayError\":\"").append(escape(gatewayError)).append("\"");
+            }
+            if (correlationId != null) {
+                sb.append(",\"correlationId\":\"").append(correlationId).append("\"");
+            }
+            sb.append("}");
+            return sb.toString();
+        }
+
+        private String escape(String s) {
+            if (s == null) return "";
+            return s.replace("\\", "\\\\").replace("\"", "\\\"");
+        }
     }
 }

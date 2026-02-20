@@ -1,7 +1,7 @@
 package com.gateway.filter;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import java.util.Map;
+
 import org.springframework.cloud.gateway.filter.GatewayFilterChain;
 import org.springframework.cloud.gateway.filter.GlobalFilter;
 import org.springframework.core.Ordered;
@@ -11,16 +11,17 @@ import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
 import com.gateway.config.GatewayProperties;
+import com.gateway.util.JsonLogger;
 
 @Component
 public class SAMLHeaderFilter implements GlobalFilter, Ordered {
 
-    private static final Logger log = LoggerFactory.getLogger(SAMLHeaderFilter.class);
-
     private final GatewayProperties gatewayProperties;
+    private final JsonLogger jsonLogger;
 
-    public SAMLHeaderFilter(GatewayProperties gatewayProperties) {
+    public SAMLHeaderFilter(GatewayProperties gatewayProperties, JsonLogger jsonLogger) {
         this.gatewayProperties = gatewayProperties;
+        this.jsonLogger = jsonLogger;
     }
 
     @Override
@@ -29,7 +30,7 @@ public class SAMLHeaderFilter implements GlobalFilter, Ordered {
         String headerName = gatewayProperties.getSaml().getName();
         String headerValue = gatewayProperties.getSaml().getValue();
 
-        log.debug("Adding SAML header: {} to request: {}", headerName, path);
+        jsonLogger.debug("Adding SAML header to request", Map.of("headerName", headerName, "path", path));
 
         HttpHeaders modifiedHeaders = new HttpHeaders();
         modifiedHeaders.putAll(exchange.getRequest().getHeaders());

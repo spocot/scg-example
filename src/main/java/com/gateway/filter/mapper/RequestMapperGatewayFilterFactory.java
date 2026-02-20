@@ -1,10 +1,9 @@
 package com.gateway.filter.mapper;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.filter.factory.AbstractGatewayFilterFactory;
 import org.springframework.cloud.gateway.filter.factory.rewrite.ModifyRequestBodyGatewayFilterFactory;
@@ -13,6 +12,7 @@ import org.springframework.stereotype.Component;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gateway.filter.mapper.MappingProperties.MapperConfig;
+import com.gateway.util.JsonLogger;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -22,24 +22,25 @@ import reactor.core.publisher.Mono;
 public class RequestMapperGatewayFilterFactory
         extends AbstractGatewayFilterFactory<RequestMapperGatewayFilterFactory.Config> {
 
-    private static final Logger log = LoggerFactory.getLogger(RequestMapperGatewayFilterFactory.class);
-
     private final MappingProperties properties;
     private final ObjectMapper objectMapper;
     private final ModifyRequestBodyGatewayFilterFactory modifyRequestBodyFilter;
     private final ApplicationContextHelper contextHelper;
+    private final JsonLogger jsonLogger;
 
     public RequestMapperGatewayFilterFactory(
             MappingProperties properties,
             ObjectMapper objectMapper,
             ModifyRequestBodyGatewayFilterFactory modifyRequestBodyFilter,
             ModifyResponseBodyGatewayFilterFactory modifyResponseBodyFilter,
-            ApplicationContextHelper contextHelper) {
+            ApplicationContextHelper contextHelper,
+            JsonLogger jsonLogger) {
         super(Config.class);
         this.properties = properties;
         this.objectMapper = objectMapper;
         this.modifyRequestBodyFilter = modifyRequestBodyFilter;
         this.contextHelper = contextHelper;
+        this.jsonLogger = jsonLogger;
     }
 
     @Override
@@ -48,7 +49,7 @@ public class RequestMapperGatewayFilterFactory
     }
 
     public GatewayFilter apply(String routeKey) {
-        log.debug("Current properties for route: {}", properties.toString());
+        jsonLogger.debug("Processing request mapper for route", Map.of("routeKey", routeKey));
         MapperConfig routeConfig = properties.getMappers().get(routeKey);
         if (routeConfig == null) {
             throw new IllegalArgumentException("No payload-remap configuration found for route: " + routeKey);
@@ -69,7 +70,7 @@ public class RequestMapperGatewayFilterFactory
                         String result = objectMapper.writeValueAsString(output);
                         return Mono.just(result);
                     } catch (Exception e) {
-                        log.error("Error transforming request body", e);
+                        jsonLogger.error("Error transforming request body", e, Map.of("routeKey", routeKey));
                         return Mono.error(e);
                     }
                 }));
@@ -100,7 +101,7 @@ public class RequestMapperGatewayFilterFactory
     @SuppressWarnings("unchecked")
     private Function<Object, Object> createMapper(MapperConfig config, Class<?> inputClass, Class<?> outputClass) {
         String mapperBean = config.getMapperBean();
-        log.debug("Using custom mapper bean: {}", mapperBean);
+        jsonLogger.debug("Using custom mapper bean", Map.of("mapperBean", mapperBean));
         return exchange -> {
             Object mapper = contextHelper.getBean(mapperBean);
             return ((Function<Object, Object>) mapper).apply(exchange);
@@ -118,7 +119,6 @@ public class RequestMapperGatewayFilterFactory
         private String routeKey;
 
         public void setRouteKey(String routeKey) {
-            log.debug("Setting routeKey in Config: {}", routeKey);
             this.routeKey = routeKey;
         }
     }

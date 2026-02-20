@@ -22,7 +22,7 @@ spring:
             - ResponseMapper=user-service
 
         - id: test-service
-          uri: https://mpb5b7155945a9c4ad21.free.beeceptor.com
+          uri: https://backend-user.example.com
           predicates:
             - Path=/api/service-b
             - Method=GET
@@ -31,7 +31,7 @@ spring:
             - ResponseMapper=test-service
             - RewritePath=/api/service-b, /data
         - id: get-user
-          uri: https://test.ocp.p2.kocot.dev/workload/user
+          uri: https://backend-user.example.com/workload/user
           predicates:
             - Path=/api/v1/getUser
       httpclient:

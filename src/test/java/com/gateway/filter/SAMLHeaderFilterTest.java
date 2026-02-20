@@ -19,10 +19,12 @@ import reactor.core.publisher.Mono;
 
 import com.gateway.config.GatewayProperties;
 import com.gateway.config.GatewayProperties.SAMLHeaderProperties;
+import com.gateway.util.JsonLogger;
 
 class SAMLHeaderFilterTest {
 
     private GatewayProperties gatewayProperties;
+    private JsonLogger jsonLogger;
     private SAMLHeaderFilter filter;
     private ServerWebExchange exchange;
     private ServerHttpRequest request;
@@ -36,7 +38,9 @@ class SAMLHeaderFilterTest {
         saml.setValue("test-saml-token");
         gatewayProperties.setSaml(saml);
 
-        filter = new SAMLHeaderFilter(gatewayProperties);
+        jsonLogger = mock(JsonLogger.class);
+
+        filter = new SAMLHeaderFilter(gatewayProperties, jsonLogger);
 
         exchange = mock(ServerWebExchange.class);
         request = mock(ServerHttpRequest.class, Answers.RETURNS_DEEP_STUBS);
