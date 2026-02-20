@@ -150,3 +150,24 @@ src/
 - Prefer editing over creating new files
 - Follow existing naming and structure patterns
 - Create corresponding test files for new production classes
+
+## Logging Guidelines
+
+- All logging MUST use the centralized `JsonLogger` utility for Datadog-compatible JSON output
+- NEVER use direct `LoggerFactory.getLogger()` for application logs (only for internal JsonLogger)
+- Always include MDC context in log messages using the JsonLogger methods
+- Log format must be JSON with fields: timestamp, level, message, loggerName, threadName, extra
+- Example usage:
+  ```java
+  private final JsonLogger jsonLogger;
+  
+  // In constructor or via dependency injection
+  jsonLogger.info("Request received", Map.of("path", path, "method", method));
+  jsonLogger.error("Error occurred", exception, Map.of("correlationId", correlationId));
+  ```
+
+## SSL/TLS Configuration
+
+- Use `GatewayProperties.SSLProperties` for custom trust store configuration
+- Configure via `application.yml` under `gateway.ssl` prefix
+- Always set sensible defaults in configuration classes
