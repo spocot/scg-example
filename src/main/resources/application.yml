@@ -27,6 +27,7 @@ spring:
             - Path=/api/service-b
             - Method=GET
           filters:
+            - ApiAuth=test-service
             - ResponseMapper=test-service
             - RewritePath=/api/service-b, /data
         - id: get-user
@@ -88,6 +89,13 @@ gateway:
         input-class: TestDTO
         output-class: TestResponse
         mapper-bean: testMapper
+  api-auth:
+    client-id-header: X-IBM-Client-Id
+    client-secret-header: X-IBM-Client-Secret
+    credentials:
+      test-service:
+        client-id: test-client-id
+        client-secret: test-client-secret
 
 management:
   endpoints:
