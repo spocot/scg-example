@@ -27,7 +27,7 @@ public class PayloadRemapProperties {
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
-    public static class RouteRemapConfig {
+    public class RouteRemapConfig {
 
         @NotBlank
         private String inputClass;
@@ -35,8 +35,7 @@ public class PayloadRemapProperties {
         @NotBlank
         private String outputClass;
 
+        @NotBlank
         private String mapperBean;
-
-        private boolean useModelMapper = false;
     }
 }

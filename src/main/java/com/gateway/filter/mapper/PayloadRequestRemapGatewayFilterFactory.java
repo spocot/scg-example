@@ -14,8 +14,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.gateway.filter.mapper.PayloadRemapProperties.RouteRemapConfig;
 import reactor.core.publisher.Mono;
 
-import org.modelmapper.ModelMapper;
-
 @Component
 public class PayloadRequestRemapGatewayFilterFactory
         extends AbstractGatewayFilterFactory<RouteRemapConfig> {
@@ -24,21 +22,18 @@ public class PayloadRequestRemapGatewayFilterFactory
 
     private final PayloadRemapProperties properties;
     private final ObjectMapper objectMapper;
-    private final ModelMapper modelMapper;
     private final ModifyRequestBodyGatewayFilterFactory modifyRequestBodyFilter;
     private final ApplicationContextHelper contextHelper;
 
     public PayloadRequestRemapGatewayFilterFactory(
             PayloadRemapProperties properties,
             ObjectMapper objectMapper,
-            ModelMapper modelMapper,
             ModifyRequestBodyGatewayFilterFactory modifyRequestBodyFilter,
             ModifyResponseBodyGatewayFilterFactory modifyResponseBodyFilter,
             ApplicationContextHelper contextHelper) {
         super(RouteRemapConfig.class);
         this.properties = properties;
         this.objectMapper = objectMapper;
-        this.modelMapper = modelMapper;
         this.modifyRequestBodyFilter = modifyRequestBodyFilter;
         this.contextHelper = contextHelper;
     }
@@ -91,27 +86,10 @@ public class PayloadRequestRemapGatewayFilterFactory
     @SuppressWarnings("unchecked")
     private Function<Object, Object> createMapper(RouteRemapConfig config, Class<?> inputClass, Class<?> outputClass) {
         String mapperBean = config.getMapperBean();
-        if (mapperBean != null && !mapperBean.isBlank()) {
-            log.debug("Using custom mapper bean: {}", mapperBean);
-            return exchange -> {
-                Object mapper = contextHelper.getBean(mapperBean);
-                return ((Function<Object, Object>) mapper).apply(exchange);
-            };
-        }
-
-        if (config.isUseModelMapper()) {
-            log.debug("Using ModelMapper for transformation");
-            return source -> modelMapper.map(source, outputClass);
-        }
-
-        log.debug("Using default Jackson ObjectMapper for transformation");
-        return source -> {
-            try {
-                return objectMapper.convertValue(source, outputClass);
-            } catch (IllegalArgumentException e) {
-                log.warn("Jackson mapping failed, falling back to model mapper: {}", e.getMessage());
-                return modelMapper.map(source, outputClass);
-            }
+        log.debug("Using custom mapper bean: {}", mapperBean);
+        return exchange -> {
+            Object mapper = contextHelper.getBean(mapperBean);
+            return ((Function<Object, Object>) mapper).apply(exchange);
         };
     }
 
