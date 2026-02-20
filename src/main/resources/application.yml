@@ -22,11 +22,11 @@ spring:
             - PayloadResponseRemap=user-service
 
         - id: service-b
-          uri: https://backend-b.example.com/api
+          uri: https://backend-user.example.com/api
           predicates:
             - Path=/api/service-b
           filters:
-            - RewritePath=/api/service-b/.*, /user
+            - RewritePath=/api/service-b, /user
         - id: get-user
           uri: https://test.ocp.p2.kocot.dev/workload/user
           predicates:

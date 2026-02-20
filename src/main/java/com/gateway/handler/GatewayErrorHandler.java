@@ -1,12 +1,12 @@
 package com.gateway.handler;
 
 import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.Map;
+import java.net.URI;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
+import org.springframework.cloud.gateway.support.ServerWebExchangeUtils;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -14,6 +14,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ServerWebExchange;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import lombok.Data;
 import reactor.core.publisher.Mono;
 
 @Component
@@ -22,14 +25,22 @@ public class GatewayErrorHandler implements ErrorWebExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GatewayErrorHandler.class);
 
+    private final ObjectMapper objectMapper;
+
+    public GatewayErrorHandler(ObjectMapper objectMapper) {
+        this.objectMapper = objectMapper;
+    }
+
     @Override
     public Mono<Void> handle(ServerWebExchange exchange, Throwable ex) {
         String path = exchange.getRequest().getPath().value();
         String method = exchange.getRequest().getMethod().name();
         String correlationId = exchange.getResponse().getHeaders().getFirst("X-Correlation-Id");
 
-        log.error("Gateway error - path: {}, method: {}, correlationId: {}, error: {}", 
-                path, method, correlationId, ex.getMessage(), ex);
+        URI mappedUrl = exchange.getAttribute(ServerWebExchangeUtils.GATEWAY_REQUEST_URL_ATTR);
+
+        log.error("Gateway error - path: {}, method: {}, correlationId: {}, mappedUrl: {}, error: {}",
+                path, method, correlationId, mappedUrl, ex.getMessage(), ex);
 
         int status = HttpStatus.INTERNAL_SERVER_ERROR.value();
         String error = "Internal Server Error";
@@ -38,8 +49,8 @@ public class GatewayErrorHandler implements ErrorWebExceptionHandler {
 
         if (ex instanceof ResponseStatusException responseStatusException) {
             status = responseStatusException.getStatusCode().value();
-            error = responseStatusException.getReason() != null 
-                    ? responseStatusException.getReason() 
+            error = responseStatusException.getReason() != null
+                    ? responseStatusException.getReason()
                     : HttpStatus.valueOf(status).getReasonPhrase();
             message = "No matching route found";
             gatewayError = "Route not found";
@@ -60,46 +71,45 @@ public class GatewayErrorHandler implements ErrorWebExceptionHandler {
             }
         }
 
-        Map<String, Object> errorResponse = new LinkedHashMap<>();
-        errorResponse.put("timestamp", Instant.now().toString());
-        errorResponse.put("status", status);
-        errorResponse.put("error", error);
-        errorResponse.put("message", message);
-        errorResponse.put("path", path);
-        errorResponse.put("gatewayError", gatewayError);
+        ErrorResponse errorResponse = new ErrorResponse();
+        errorResponse.setTimestamp(Instant.now().toString());
+        errorResponse.setStatus(status);
+        errorResponse.setError(error);
+        errorResponse.setMessage(message);
+        errorResponse.setPath(path);
+        if (mappedUrl != null) {
+            errorResponse.setMappedDestUrl(mappedUrl.toString());
+        }
+        errorResponse.setGatewayError(gatewayError);
         if (correlationId != null) {
-            errorResponse.put("correlationId", correlationId);
+            errorResponse.setCorrelationId(correlationId);
         }
 
         exchange.getResponse().getHeaders().setContentType(MediaType.APPLICATION_JSON);
         exchange.getResponse().setStatusCode(HttpStatus.valueOf(status));
 
-        StringBuilder json = new StringBuilder();
-        json.append("{");
-        json.append("\"timestamp\":\"").append(errorResponse.get("timestamp")).append("\",");
-        json.append("\"status\":").append(status).append(",");
-        json.append("\"error\":\"").append(error).append("\",");
-        json.append("\"message\":\"").append(escapeJson(message)).append("\",");
-        json.append("\"path\":\"").append(path).append("\",");
-        json.append("\"gatewayError\":\"").append(escapeJson(gatewayError)).append("\"");
-        if (correlationId != null) {
-            json.append(",\"correlationId\":\"").append(correlationId).append("\"");
+        String json;
+        try {
+            json = objectMapper.writeValueAsString(errorResponse);
+        } catch (JsonProcessingException e) {
+            log.warn("Failed to serialize error response", e);
+            json = "{}";
         }
-        json.append("}");
 
         return exchange.getResponse().writeWith(Mono.just(
-                exchange.getResponse().bufferFactory().wrap(json.toString().getBytes())
+                exchange.getResponse().bufferFactory().wrap(json.getBytes())
         ));
     }
 
-    private String escapeJson(String value) {
-        if (value == null) {
-            return "";
-        }
-        return value.replace("\\", "\\\\")
-                    .replace("\"", "\\\"")
-                    .replace("\n", "\\n")
-                    .replace("\r", "\\r")
-                    .replace("\t", "\\t");
+    @Data
+    public static class ErrorResponse {
+        private String timestamp;
+        private int status;
+        private String error;
+        private String message;
+        private String path;
+        private String mappedDestUrl;
+        private String gatewayError;
+        private String correlationId;
     }
 }
